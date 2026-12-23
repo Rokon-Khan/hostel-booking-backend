@@ -1,0 +1,33 @@
+model User {
+  id              String     @id @default(uuid())
+  email           String     @unique
+  fullName        String
+  password        String
+  phoneNumber     String?    @unique
+  profilePhoto    String?
+  address         String?
+  profession      String?
+  bio             String?
+  university      String?
+  gender          Gender?
+  dateOfBirth     DateTime?
+  role            UserRole   @default(STUDENT)
+  status          UserStatus @default(ACTIVE)
+  isEmailVerified Boolean    @default(false)
+  isPhoneVerified Boolean    @default(false)
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  reviews      Review[]
+  couponUsages CouponUsage[]
+
+  managedHostels   Hostel[]   @relation("HostelManager")
+  bookings         Booking[]  @relation("StudentBookings")
+  approvedBookings Booking[]  @relation("BookingApprover")
+  auditLogs        AuditLog[]
+
+  @@index([status])
+  @@index([isEmailVerified])
+  @@index([isPhoneVerified])
+  @@map("users")
+}

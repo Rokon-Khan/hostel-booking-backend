@@ -1,0 +1,21 @@
+model Blog {
+  id              String     @id @default(uuid())
+  title           String
+  slug            String     @unique
+  excerpt         String?
+  content         String
+  coverImage      String?
+  authorId        Int?
+  status          BlogStatus @default(DRAFT)
+  metaTitle       String?
+  metaDescription String?
+  viewCount       Int        @default(0)
+  publishedAt     DateTime?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  @@index([slug])
+  @@index([status])
+  @@index([publishedAt])
+  @@map("blogs")
+}

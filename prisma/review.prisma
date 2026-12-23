@@ -1,0 +1,16 @@
+model Review {
+  id        String       @id @default(uuid())
+  studentId String
+  hostelId  String
+  rating    Int
+  comment   String
+  status    ReviewStatus @default(PENDING)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  student User   @relation(fields: [studentId], references: [id])
+  hostel  Hostel @relation(fields: [hostelId], references: [id])
+
+  @@unique([studentId, hostelId])
+  @@index([status])
+}

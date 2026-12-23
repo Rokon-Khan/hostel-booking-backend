@@ -1,0 +1,24 @@
+model Payment {
+  id                    String        @id @default(uuid())
+  bookingId             String
+  amount                Int
+  currency              String        @default("bdt")
+  status                PaymentStatus @default(PENDING)
+  stripeSessionId       String        @unique
+  stripePaymentIntentId String?       @unique
+  paidAt                DateTime?
+  refundedAt            DateTime?
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+
+  @@index([bookingId])
+  @@index([status, createdAt])
+}
+
+model StripeEvent {
+  id          String   @id // Stripe event id, blocks duplicate processing
+  type        String
+  processedAt DateTime @default(now())
+}

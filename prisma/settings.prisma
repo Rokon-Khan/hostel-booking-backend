@@ -1,0 +1,30 @@
+model Settings {
+  id               Int     @id @default(autoincrement())
+  site_name        String  @default("Rayvision")
+  site_logo_url    String?
+  site_favicon_url String?
+  contact_email    String?
+  contact_phone    String?
+  address          String?
+  company_details  String?
+
+  // Company Legal Info
+  vat_number         String?
+  tax_id             String? // TIN
+  company_reg_number String? // BIN / Incorporation Number
+  facebook_url       Json?   @default("[]")
+  twitter_url        Json?   @default("[]")
+  instagram_url      Json?   @default("[]")
+  youTube_url        Json?   @default("[]")
+  linkedin_url       Json?
+  currency           String  @default("BDT")
+  timezone           String  @default("Asia/Dhaka")
+  date_format        String? @default("DD/MM/YYYY")
+  language           String? @default("en")
+  maintenance_mode   Boolean @default(false)
+
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  @@map("settings")
+}

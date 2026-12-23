@@ -1,0 +1,100 @@
+model Hostel {
+  id          String    @id @default(uuid())
+  managerId   String
+  name        String
+  description String
+  address     String
+  city        String
+  area        String
+  genderType  Gender
+  amenities   String[]
+  imageUrl    String?
+  isPublished Boolean   @default(false)
+  deletedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  manager User     @relation("HostelManager", fields: [managerId], references: [id])
+  rooms   Room[]
+  reviews Review[]
+
+  @@index([managerId])
+  @@index([city, genderType, isPublished])
+}
+
+model Room {
+  id          String    @id @default(uuid())
+  hostelId    String
+  roomNumber  String
+  floor       Int
+  isAc        Boolean   @default(false)
+  monthlyRent Int // smallest currency unit (poisha)
+  deletedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  hostel Hostel @relation(fields: [hostelId], references: [id])
+  seats  Seat[]
+
+  @@unique([hostelId, roomNumber])
+  @@index([monthlyRent])
+}
+
+model Seat {
+  id        String   @id @default(uuid())
+  roomId    String
+  label     String
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  room     Room      @relation(fields: [roomId], references: [id])
+  bookings Booking[]
+
+  @@unique([roomId, label])
+}
+
+model Booking {
+  id              String        @id @default(uuid())
+  studentId       String
+  seatId          String
+  status          BookingStatus @default(PENDING)
+  startDate       DateTime      @db.Date
+  months          Int
+  monthlyRent     Int // price snapshot at apply time
+  totalAmount     Int
+  note            String?
+  rejectionReason String?
+  cancelReason    String?
+  approvedById    String?
+  approvedAt      DateTime?
+  paymentDueAt    DateTime?
+  paidAt          DateTime?
+  completedAt     DateTime?
+  cancelledAt     DateTime?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  student    User      @relation("StudentBookings", fields: [studentId], references: [id])
+  approvedBy User?     @relation("BookingApprover", fields: [approvedById], references: [id])
+  seat       Seat      @relation(fields: [seatId], references: [id])
+  payments   Payment[]
+
+  @@index([studentId, status])
+  @@index([seatId, status])
+  @@index([status, paymentDueAt])
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  actorId    String
+  action     String
+  targetType String
+  targetId   String
+  deviceIp   String?
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  actor User @relation(fields: [actorId], references: [id])
+
+  @@index([createdAt])
+}
