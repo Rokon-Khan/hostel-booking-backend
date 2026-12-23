@@ -10,7 +10,7 @@ async function bootstrap() {
   try {
     server = app.listen(config.port, () => {
       logger.info(
-        `🚀 Ray Vision E-commerce Backend  Server is running on http://localhost:${config.port}`,
+        `🚀 Hostel Booking Backend  Server is running on http://localhost:${config.port}`,
       );
     });
 
