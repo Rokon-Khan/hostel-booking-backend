@@ -1,7 +1,7 @@
 import express from "express";
 import { UserRole } from "../../../../generated/prisma/enums";
 import auth from "../../middlewares/auth.middleware";
-import { validateRequest } from "../../middlewares/validateRequest";
+import { validateQuery, validateRequest } from "../../middlewares/validateRequest";
 import { bookingController } from "./booking.controller";
 import { bookingValidation } from "./booking.validation";
 
@@ -17,6 +17,7 @@ router.post(
 router.get(
   "/me",
   auth(UserRole.STUDENT, UserRole.ADMIN),
+  validateQuery(bookingValidation.listBookingsQuery),
   bookingController.getMyBookings,
 );
 

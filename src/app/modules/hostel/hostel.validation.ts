@@ -91,8 +91,29 @@ const updateSeat = z
   })
   .refine((v) => Object.keys(v).length > 0, "At least one field must be provided");
 
+const listManagerHostelsQuery = z.object({
+  search: z.string().trim().optional(),
+  city: z.string().trim().optional(),
+  gender: z.enum(["MALE", "FEMALE", "OTHER"]).optional(),
+  isPublished: z
+    .enum(["true", "false"])
+    .transform((v) => v === "true")
+    .optional(),
+  dateFrom: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD format")
+    .optional(),
+  dateTo: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD format")
+    .optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(50).default(9),
+});
+
 export const hostelValidation = {
   listHostelsQuery,
+  listManagerHostelsQuery,
   createHostel,
   updateHostel,
   createRoom,

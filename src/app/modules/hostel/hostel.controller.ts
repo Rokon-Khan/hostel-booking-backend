@@ -52,13 +52,15 @@ const getHostelRooms = catchAsync(
 
 const listManagerHostels = catchAsync(
   async (req: AuthenticatedRequest, res: Response) => {
-    const result = await hostelService.listManagerHostels(req.user!);
+    const params = res.locals.validatedQuery ?? {};
+    const result = await hostelService.listManagerHostels(req.user!, params);
 
     sendResponse(res, {
       httpStatusCode: httpStatus.OK,
       success: true,
-      message: "Manager hostels fetched!",
-      data: result,
+      message: "Hostels fetched successfully!",
+      meta: result.meta,
+      data: result.data,
     });
   },
 );

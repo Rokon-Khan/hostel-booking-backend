@@ -1,7 +1,7 @@
 import express from "express";
 import { UserRole } from "../../../../generated/prisma/enums";
 import auth from "../../middlewares/auth.middleware";
-import { validateRequest } from "../../middlewares/validateRequest";
+import { validateQuery, validateRequest } from "../../middlewares/validateRequest";
 import { paymentController } from "./payment.controller";
 import { paymentValidation } from "./payment.validation";
 
@@ -23,6 +23,7 @@ router.get(
 router.get(
   "/me",
   auth(UserRole.STUDENT, UserRole.ADMIN),
+  validateQuery(paymentValidation.listPaymentsQuery),
   paymentController.getMyPayments,
 );
 

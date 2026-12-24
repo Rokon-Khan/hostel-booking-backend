@@ -14,6 +14,7 @@ import {
 } from "../../helpers/paginationHelper";
 import { IAuthUser } from "../../interfaces/common";
 import { writeAuditLog } from "../../utils/auditLog";
+import { buildDateRangeFilter } from "../../utils/dateFilter";
 import {
   sendBookingApprovedEmail,
   sendBookingRejectedEmail,
@@ -228,12 +229,62 @@ const createBooking = async (
   });
 };
 
-const getMyBookings = async (student: IAuthUser) => {
-  return prisma.booking.findMany({
-    where: { studentId: student.id },
-    orderBy: { createdAt: "desc" },
-    include: bookingInclude,
-  });
+const getMyBookings = async (
+  student: IAuthUser,
+  params: {
+    status?: BookingStatus;
+    search?: string;
+    dateFrom?: string;
+    dateTo?: string;
+    page?: number;
+    limit?: number;
+  } = {},
+) => {
+  const { page, limit, skip } = paginationHelper.calculatePagination(params);
+  const andConditions: Prisma.BookingWhereInput[] = [
+    { studentId: student.id },
+  ];
+  if (params.status) andConditions.push({ status: params.status });
+  const dateFilter = buildDateRangeFilter(params.dateFrom, params.dateTo);
+  if (dateFilter) andConditions.push({ createdAt: dateFilter });
+  if (params.search) {
+    andConditions.push({
+      OR: [
+        { id: { contains: params.search, mode: "insensitive" } },
+        {
+          seat: {
+            room: {
+              hostel: { name: { contains: params.search, mode: "insensitive" } },
+            },
+          },
+        },
+        {
+          seat: {
+            room: {
+              hostel: { city: { contains: params.search, mode: "insensitive" } },
+            },
+          },
+        },
+      ],
+    });
+  }
+
+  const where: Prisma.BookingWhereInput = { AND: andConditions };
+  const [data, total] = await Promise.all([
+    prisma.booking.findMany({
+      where,
+      skip,
+      take: limit,
+      orderBy: { createdAt: "desc" },
+      include: bookingInclude,
+    }),
+    prisma.booking.count({ where }),
+  ]);
+
+  return {
+    meta: buildPaginationMeta(page, limit, total),
+    data,
+  };
 };
 
 const getBookingById = async (id: string, viewer: IAuthUser) => {
@@ -389,7 +440,14 @@ const deleteBooking = async (id: string, actor: IAuthUser) => {
 
 const listManagerBookings = async (
   actor: IAuthUser,
-  params: { status?: BookingStatus; search?: string; page?: number; limit?: number },
+  params: {
+    status?: BookingStatus;
+    search?: string;
+    dateFrom?: string;
+    dateTo?: string;
+    page?: number;
+    limit?: number;
+  },
 ) => {
   const { page, limit, skip } = paginationHelper.calculatePagination(params);
 
@@ -402,9 +460,12 @@ const listManagerBookings = async (
   if (params.status) {
     andConditions.push({ status: params.status });
   }
+  const dateFilter = buildDateRangeFilter(params.dateFrom, params.dateTo);
+  if (dateFilter) andConditions.push({ createdAt: dateFilter });
   if (params.search) {
     andConditions.push({
       OR: [
+        { id: { contains: params.search, mode: "insensitive" } },
         { student: { fullName: { contains: params.search, mode: "insensitive" } } },
         { student: { email: { contains: params.search, mode: "insensitive" } } },
         {

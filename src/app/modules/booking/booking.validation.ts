@@ -41,8 +41,16 @@ const listBookingsQuery = z.object({
     .enum(["PENDING", "APPROVED", "PAID", "COMPLETED", "REJECTED", "CANCELLED"])
     .optional(),
   search: z.string().trim().optional(),
+  dateFrom: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD format")
+    .optional(),
+  dateTo: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD format")
+    .optional(),
   page: z.coerce.number().int().min(1).default(1),
-  limit: z.coerce.number().int().min(1).max(50).default(20),
+  limit: z.coerce.number().int().min(1).max(50).default(10),
 });
 
 export const bookingValidation = {

@@ -20,13 +20,15 @@ const createBooking = catchAsync(
 
 const getMyBookings = catchAsync(
   async (req: AuthenticatedRequest, res: Response) => {
-    const result = await bookingService.getMyBookings(req.user!);
+    const params = res.locals.validatedQuery ?? {};
+    const result = await bookingService.getMyBookings(req.user!, params);
 
     sendResponse(res, {
       httpStatusCode: httpStatus.OK,
       success: true,
       message: "Bookings fetched successfully!",
-      data: result,
+      meta: result.meta,
+      data: result.data,
     });
   },
 );

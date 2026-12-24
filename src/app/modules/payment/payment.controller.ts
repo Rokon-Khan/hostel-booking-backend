@@ -4,7 +4,7 @@ import ApiError from "../../errorHelpers/ApiError";
 import { AuthenticatedRequest } from "../../middlewares/auth.middleware";
 import { catchAsync } from "../../shared/catchAsync";
 import { sendResponse } from "../../shared/sendResponse";
-import { paymentService } from "./payment.service";
+import { PaymentFilterParams, paymentService } from "./payment.service";
 
 const createCheckoutSession = catchAsync(
   async (req: AuthenticatedRequest, res: Response) => {
@@ -42,23 +42,23 @@ const getSessionStatus = catchAsync(
 
 const getMyPayments = catchAsync(
   async (req: AuthenticatedRequest, res: Response) => {
-    const result = await paymentService.getMyPayments(req.user!);
+    const params = (res.locals.validatedQuery ?? {}) as PaymentFilterParams;
+    const result = await paymentService.getMyPayments(req.user!, params);
 
     sendResponse(res, {
       httpStatusCode: httpStatus.OK,
       success: true,
       message: "Payment history fetched!",
-      data: result,
+      meta: result.meta,
+      data: result.data,
     });
   },
 );
 
 const listManagerPayments = catchAsync(
   async (req: AuthenticatedRequest, res: Response) => {
-    const result = await paymentService.listManagerPayments(req.user!, {
-      page: Number(req.query.page) || 1,
-      limit: Number(req.query.limit) || 20,
-    });
+    const params = (res.locals.validatedQuery ?? {}) as PaymentFilterParams;
+    const result = await paymentService.listManagerPayments(req.user!, params);
 
     sendResponse(res, {
       httpStatusCode: httpStatus.OK,

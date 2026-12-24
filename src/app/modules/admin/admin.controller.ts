@@ -66,11 +66,10 @@ const listAllBookings = catchAsync(async (_req: Request, res: Response) => {
   });
 });
 
-const listAllPayments = catchAsync(async (req: Request, res: Response) => {
-  const result = await adminService.listAllPayments({
-    page: Number(req.query.page) || 1,
-    limit: Number(req.query.limit) || 20,
-  });
+const listAllPayments = catchAsync(async (_req: Request, res: Response) => {
+  const result = await adminService.listAllPayments(
+    res.locals.validatedQuery ?? {},
+  );
   sendResponse(res, {
     httpStatusCode: httpStatus.OK,
     success: true,
@@ -79,6 +78,25 @@ const listAllPayments = catchAsync(async (req: Request, res: Response) => {
     data: result.data,
   });
 });
+
+const syncPayment = catchAsync(
+  async (req: AuthenticatedRequest, res: Response) => {
+    const result = await paymentService.syncPaymentWithStripe(
+      String(req.params.id),
+      req.user!,
+      req.ip,
+    );
+    sendResponse(res, {
+      httpStatusCode: httpStatus.OK,
+      success: true,
+      message:
+        result.stripePaymentStatus === "paid"
+          ? "Payment synced from Stripe and marked PAID!"
+          : `Payment status checked with Stripe (${result.stripeStatus}).`,
+      data: result,
+    });
+  },
+);
 
 const refundPayment = catchAsync(
   async (req: AuthenticatedRequest, res: Response) => {
@@ -160,6 +178,7 @@ export const adminController = {
   changeUserStatus,
   listAllBookings,
   listAllPayments,
+  syncPayment,
   refundPayment,
   listAuditLogs,
   getAdminStats,

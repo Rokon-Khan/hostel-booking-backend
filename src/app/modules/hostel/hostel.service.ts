@@ -13,6 +13,7 @@ import { fileUploader } from "../../helpers/fileUploader";
 import { buildPaginationMeta } from "../../helpers/paginationHelper";
 import { IAuthUser } from "../../interfaces/common";
 import { writeAuditLog } from "../../utils/auditLog";
+import { buildDateRangeFilter } from "../../utils/dateFilter";
 
 const ACTIVE_BOOKING_STATUSES: BookingStatus[] = [
   BookingStatus.PENDING,
@@ -400,44 +401,95 @@ const getHostelRooms = async (hostelId: string, viewer?: IAuthUser) => {
   }));
 };
 
-const listManagerHostels = async (user: IAuthUser) => {
-  const where: Prisma.HostelWhereInput = {
-    deletedAt: null,
-    ...(user.role === UserRole.ADMIN ? {} : { managerId: user.id }),
-  };
+const listManagerHostels = async (
+  user: IAuthUser,
+  params: {
+    search?: string;
+    city?: string;
+    gender?: Gender;
+    isPublished?: boolean;
+    dateFrom?: string;
+    dateTo?: string;
+    page?: number;
+    limit?: number;
+  } = {},
+) => {
+  const page = Math.max(1, Number(params.page) || 1);
+  const limit = Math.min(50, Math.max(1, Number(params.limit) || 9));
+  const skip = (page - 1) * limit;
 
-  const hostels = await prisma.hostel.findMany({
-    where,
-    orderBy: { createdAt: "desc" },
-    include: {
-      manager: {
-        select: {
-          id: true,
-          fullName: true,
-          email: true,
-          phoneNumber: true,
+  const andConditions: Prisma.HostelWhereInput[] = [
+    { deletedAt: null },
+    ...(user.role === UserRole.ADMIN ? [] : [{ managerId: user.id }]),
+  ];
+
+  if (params.search) {
+    andConditions.push({
+      OR: [
+        { name: { contains: params.search, mode: "insensitive" } },
+        { city: { contains: params.search, mode: "insensitive" } },
+        { area: { contains: params.search, mode: "insensitive" } },
+        { address: { contains: params.search, mode: "insensitive" } },
+        { manager: { fullName: { contains: params.search, mode: "insensitive" } } },
+      ],
+    });
+  }
+  if (params.city && params.city.toLowerCase() !== "all") {
+    andConditions.push({ city: { equals: params.city, mode: "insensitive" } });
+  }
+  if (params.gender) {
+    andConditions.push({ genderType: params.gender });
+  }
+  if (params.isPublished !== undefined) {
+    andConditions.push({ isPublished: params.isPublished });
+  }
+  const dateFilter = buildDateRangeFilter(params.dateFrom, params.dateTo);
+  if (dateFilter) {
+    andConditions.push({ createdAt: dateFilter });
+  }
+
+  const where: Prisma.HostelWhereInput = { AND: andConditions };
+
+  const [hostels, total] = await Promise.all([
+    prisma.hostel.findMany({
+      where,
+      skip,
+      take: limit,
+      orderBy: { createdAt: "desc" },
+      include: {
+        manager: {
+          select: {
+            id: true,
+            fullName: true,
+            email: true,
+            phoneNumber: true,
+          },
         },
       },
-    },
-  });
+    }),
+    prisma.hostel.count({ where }),
+  ]);
 
   const statsMap = await computeHostelStats(hostels.map((h) => h.id));
-  return hostels.map((h) => ({
-    ...h,
-    ...(statsMap.get(h.id) ?? {
-      minRent: null,
-      maxRent: null,
-      hasAc: false,
-      roomCount: 0,
-      totalSeats: 0,
-      availableSeats: 0,
-      heldSeats: 0,
-      occupiedSeats: 0,
-      occupancyRate: 0,
-      avgRating: 0,
-      reviewCount: 0,
-    }),
-  }));
+  return {
+    meta: buildPaginationMeta(page, limit, total),
+    data: hostels.map((h) => ({
+      ...h,
+      ...(statsMap.get(h.id) ?? {
+        minRent: null,
+        maxRent: null,
+        hasAc: false,
+        roomCount: 0,
+        totalSeats: 0,
+        availableSeats: 0,
+        heldSeats: 0,
+        occupiedSeats: 0,
+        occupancyRate: 0,
+        avgRating: 0,
+        reviewCount: 0,
+      }),
+    })),
+  };
 };
 
 const createHostel = async (user: IAuthUser, req: Request) => {

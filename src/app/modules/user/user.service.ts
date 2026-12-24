@@ -12,6 +12,7 @@ import {
 import { IAuthUser } from "../../interfaces/common";
 import { IPaginationOptions } from "../../interfaces/pagination";
 import { userSearchAbleFields } from "./user.constant";
+import { buildDateRangeFilter } from "../../utils/dateFilter";
 
 const userSelect = {
   id: true,
@@ -38,11 +39,16 @@ const getAllFromDB = async (
 ) => {
   const { page, limit, skip, sortBy, sortOrder } =
     paginationHelper.calculatePagination(options);
-  const { searchTerm, role, status } = params;
+  const { searchTerm, role, status, dateFrom, dateTo } = params;
 
   const andConditions: Prisma.UserWhereInput[] = [
     { status: { not: UserStatus.DELETED } },
   ];
+
+  const dateFilter = buildDateRangeFilter(dateFrom, dateTo);
+  if (dateFilter) {
+    andConditions.push({ createdAt: dateFilter });
+  }
 
   if (searchTerm) {
     andConditions.push({

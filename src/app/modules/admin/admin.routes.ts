@@ -5,6 +5,7 @@ import { validateQuery, validateRequest } from "../../middlewares/validateReques
 import { bookingController } from "../booking/booking.controller";
 import { bookingValidation } from "../booking/booking.validation";
 import { hostelController } from "../hostel/hostel.controller";
+import { hostelValidation } from "../hostel/hostel.validation";
 import { paymentController } from "../payment/payment.controller";
 import { paymentValidation } from "../payment/payment.validation";
 import { adminController } from "./admin.controller";
@@ -30,11 +31,24 @@ adminRouter.patch(
   adminController.changeUserStatus,
 );
 adminRouter.get(
+  "/hostels",
+  validateQuery(hostelValidation.listManagerHostelsQuery),
+  hostelController.listManagerHostels,
+);
+adminRouter.get(
   "/bookings",
   validateQuery(bookingValidation.listBookingsQuery),
   adminController.listAllBookings,
 );
-adminRouter.get("/payments", adminController.listAllPayments);
+adminRouter.get(
+  "/payments",
+  validateQuery(paymentValidation.listPaymentsQuery),
+  adminController.listAllPayments,
+);
+adminRouter.post(
+  "/payments/:id/sync",
+  adminController.syncPayment,
+);
 adminRouter.post(
   "/payments/:id/refund",
   validateRequest(paymentValidation.refundPayment),
@@ -51,13 +65,21 @@ adminRouter.get("/stats", adminController.getAdminStats);
 const managerRouter = express.Router();
 managerRouter.use(auth(UserRole.MANAGER, UserRole.ADMIN));
 
-managerRouter.get("/hostels", hostelController.listManagerHostels);
+managerRouter.get(
+  "/hostels",
+  validateQuery(hostelValidation.listManagerHostelsQuery),
+  hostelController.listManagerHostels,
+);
 managerRouter.get(
   "/bookings",
   validateQuery(bookingValidation.listBookingsQuery),
   bookingController.listManagerBookings,
 );
-managerRouter.get("/payments", paymentController.listManagerPayments);
+managerRouter.get(
+  "/payments",
+  validateQuery(paymentValidation.listPaymentsQuery),
+  paymentController.listManagerPayments,
+);
 managerRouter.get("/stats", adminController.getManagerStats);
 
 // /api/v1/student

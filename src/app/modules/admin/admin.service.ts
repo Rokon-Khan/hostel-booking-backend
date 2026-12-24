@@ -15,6 +15,7 @@ import {
 } from "../../helpers/paginationHelper";
 import { IAuthUser } from "../../interfaces/common";
 import { writeAuditLog } from "../../utils/auditLog";
+import { buildDateRangeFilter } from "../../utils/dateFilter";
 import {
   bookingService,
   expireOpenSessionsForBooking,
@@ -38,6 +39,8 @@ const listUsers = async (params: {
   search?: string;
   role?: string;
   status?: string;
+  dateFrom?: string;
+  dateTo?: string;
   page?: number;
   limit?: number;
 }) => {
@@ -46,6 +49,8 @@ const listUsers = async (params: {
       searchTerm: params.search,
       role: params.role,
       status: params.status,
+      dateFrom: params.dateFrom,
+      dateTo: params.dateTo,
     },
     { page: params.page, limit: params.limit },
   );
@@ -241,6 +246,8 @@ const changeUserStatus = async (
 const listAllBookings = async (params: {
   status?: BookingStatus;
   search?: string;
+  dateFrom?: string;
+  dateTo?: string;
   page?: number;
   limit?: number;
 }) => {
@@ -248,6 +255,8 @@ const listAllBookings = async (params: {
 
   const andConditions: Prisma.BookingWhereInput[] = [];
   if (params.status) andConditions.push({ status: params.status });
+  const dateFilter = buildDateRangeFilter(params.dateFrom, params.dateTo);
+  if (dateFilter) andConditions.push({ createdAt: dateFilter });
   if (params.search) {
     andConditions.push({
       OR: [
@@ -286,28 +295,42 @@ const listAllBookings = async (params: {
   };
 };
 
-const listAllPayments = async (params: { page?: number; limit?: number }) => {
+const listAllPayments = async (params: {
+  search?: string;
+  status?: PaymentStatus;
+  dateFrom?: string;
+  dateTo?: string;
+  page?: number;
+  limit?: number;
+}) => {
   const { page, limit, skip } = paginationHelper.calculatePagination(params);
+  const conditions = paymentService.buildPaymentSearchAndDateWhere(params);
+  const where: Prisma.PaymentWhereInput = conditions.length
+    ? { AND: conditions }
+    : {};
 
-  const [payments, total, succeededAgg, refundedAgg] = await Promise.all([
-    prisma.payment.findMany({
-      skip,
-      take: limit,
-      orderBy: { createdAt: "desc" },
-      include: paymentService.paymentInclude,
-    }),
-    prisma.payment.count(),
-    prisma.payment.aggregate({
-      where: { status: PaymentStatus.SUCCEEDED },
-      _sum: { amount: true },
-      _count: { _all: true },
-    }),
-    prisma.payment.aggregate({
-      where: { status: PaymentStatus.REFUNDED },
-      _sum: { amount: true },
-      _count: { _all: true },
-    }),
-  ]);
+  const [payments, total, totalAllRecords, succeededAgg, refundedAgg] =
+    await Promise.all([
+      prisma.payment.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: { createdAt: "desc" },
+        include: paymentService.paymentInclude,
+      }),
+      prisma.payment.count({ where }),
+      prisma.payment.count(),
+      prisma.payment.aggregate({
+        where: { status: PaymentStatus.SUCCEEDED },
+        _sum: { amount: true },
+        _count: { _all: true },
+      }),
+      prisma.payment.aggregate({
+        where: { status: PaymentStatus.REFUNDED },
+        _sum: { amount: true },
+        _count: { _all: true },
+      }),
+    ]);
 
   return {
     meta: buildPaginationMeta(page, limit, total),
@@ -318,7 +341,7 @@ const listAllPayments = async (params: { page?: number; limit?: number }) => {
         succeededCount: succeededAgg._count._all,
         refunded: refundedAgg._sum.amount ?? 0,
         refundedCount: refundedAgg._count._all,
-        totalRecords: total,
+        totalRecords: totalAllRecords,
       },
     },
   };
@@ -327,6 +350,8 @@ const listAllPayments = async (params: { page?: number; limit?: number }) => {
 const listAuditLogs = async (params: {
   action?: string;
   search?: string;
+  dateFrom?: string;
+  dateTo?: string;
   page?: number;
   limit?: number;
 }) => {
@@ -336,6 +361,8 @@ const listAuditLogs = async (params: {
   if (params.action && params.action !== "all") {
     andConditions.push({ action: params.action });
   }
+  const dateFilter = buildDateRangeFilter(params.dateFrom, params.dateTo);
+  if (dateFilter) andConditions.push({ createdAt: dateFilter });
   if (params.search) {
     andConditions.push({
       OR: [
