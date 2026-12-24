@@ -11,7 +11,7 @@ async function bootstrap() {
   let server: Server;
 
   try {
-    server = app.listen(config.port, () => {
+    server = app.listen(config.port, "0.0.0.0", () => {
       logger.info(
         `Thikana Hostel Booking Backend running on http://localhost:${config.port}`,
       );
