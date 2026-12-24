@@ -1,0 +1,16 @@
+{
+  "projectId": "prj_yXXYFGfSnMeXHECSJWugjh3T8yp7",
+  "orgId": "team_EiUfM99bffINLrb2RyRUt5lr",
+  "projectName": "hostel-booking-backend",
+  "settings": {
+    "createdAt": 1798095991614,
+    "framework": "express",
+    "devCommand": null,
+    "installCommand": null,
+    "buildCommand": null,
+    "outputDirectory": null,
+    "rootDirectory": null,
+    "directoryListing": false,
+    "nodeVersion": "26.x"
+  }
+}
