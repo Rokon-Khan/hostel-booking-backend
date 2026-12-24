@@ -2,13 +2,12 @@ import cookieParser from "cookie-parser";
 import cors from "cors";
 import express, { Application, Request, Response } from "express";
 import helmet from "helmet";
-import pinoHttp from "pino-http";
+import { httpLogger } from "./app/utils/logger";
 import swaggerUi from "swagger-ui-express";
 import { globalErrorHandler } from "./app/middlewares/globalErrorHandler";
 import notFound from "./app/middlewares/notFound";
 import { paymentController } from "./app/modules/payment/payment.controller";
 import router from "./app/routes";
-import logger from "./app/utils/logger";
 import config from "./config";
 import { swaggerSpec } from "./config/swagger.config";
 
@@ -17,7 +16,7 @@ const app: Application = express();
 const isDevelopment = config.node_env === "development";
 
 app.use(helmet());
-app.use(pinoHttp({ logger }));
+app.use(httpLogger);
 
 app.use(
   cors({

@@ -95,9 +95,9 @@ const otpCard = (otp: string, accentColor: string, badgeLabel: string) => `
     <tr>
       <td style="padding: 22px 20px; text-align: center;">
         <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: ${THEME.muted}; margin-bottom: 10px;">
-          ${badgeLabel} — Tap or click code to select &amp; copy
+          ${badgeLabel}
         </div>
-        <div style="display: inline-block; background-color: ${THEME.card}; border: 1px solid ${THEME.border}; border-radius: 10px; padding: 12px 24px; font-size: 34px; font-weight: 800; letter-spacing: 10px; color: ${accentColor}; font-family: 'Courier New', Courier, monospace; user-select: all; -webkit-user-select: all;">
+        <div style="display: inline-block; background-color: ${THEME.card}; border: 1px solid ${THEME.border}; border-radius: 10px; padding: 12px 24px; font-size: 34px; font-weight: 800; letter-spacing: 10px; color: ${accentColor}; font-family: 'Courier New', Courier, monospace;">
           ${otp}
         </div>
         <div style="font-size: 12px; color: ${THEME.muted}; margin-top: 12px;">
@@ -142,7 +142,7 @@ export async function sendEmailVerification(
     ${otpCard(otp, THEME.primary, "Your verification OTP")}
 
     <div style="text-align: center;">
-      ${ctaButton(verifyUrl, "Copy Code & Verify Email →")}
+      ${ctaButton(verifyUrl, "Verify Email →")}
     </div>
 
     <p style="font-size: 12px; line-height: 1.5; color: ${THEME.muted}; margin: 8px 0 0 0;">
@@ -175,7 +175,7 @@ export async function sendPasswordResetOTP(
 
     <h1 style="font-size: 24px; font-weight: 800; color: ${THEME.heading}; margin: 0 0 10px 0;">Password reset request</h1>
     <p style="font-size: 15px; line-height: 1.6; color: ${THEME.body}; margin: 0;">
-      ${greeting} we received a request to reset your ${BRAND_NAME} password. Copy the code below and enter it on the reset page.
+      ${greeting} we received a request to reset your ${BRAND_NAME} password. Enter the code below on the password reset page.
     </p>
 
     ${otpCard(otp, THEME.danger, "Password reset OTP")}

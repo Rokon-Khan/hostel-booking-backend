@@ -627,6 +627,11 @@ const handleStripeWebhook = async (rawBody: Buffer, signature: string) => {
     await enqueueInvoiceJob(invoiceToEnqueue);
   }
 
+  logger.info(
+    { eventId: event.id, eventType: event.type, invoiceQueued: Boolean(invoiceToEnqueue) },
+    "Stripe webhook processed",
+  );
+
   return { received: true };
 };
 
