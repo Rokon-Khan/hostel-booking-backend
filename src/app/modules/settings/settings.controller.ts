@@ -34,16 +34,6 @@ const updateSettings = catchAsync(async (req: Request, res: Response) => {
   });
 });
 
-const getDeliveryCharges = catchAsync(async (_req: Request, res: Response) => {
-  const result = await settingsService.getDeliveryCharges();
-  sendResponse(res, {
-    httpStatusCode: httpStatus.OK,
-    success: true,
-    message: "Delivery charges retrieved successfully",
-    data: result,
-  });
-});
-
 const getLogoUrl = catchAsync(async (_req: Request, res: Response) => {
   const result = await settingsService.getLogoUrl();
   sendResponse(res, {
@@ -78,7 +68,6 @@ export const SettingsController = {
   getSettings,
   createSettings,
   updateSettings,
-  getDeliveryCharges,
   getLogoUrl,
   getSocialLinks,
   getContactInfo,

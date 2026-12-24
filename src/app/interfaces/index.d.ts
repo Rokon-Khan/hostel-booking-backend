@@ -1,9 +1,10 @@
-import { IRequestUser } from "./requestUser.interface";
+import { IAuthUser } from "./common";
 
 declare global {
+  // eslint-disable-next-line @typescript-eslint/no-namespace
   namespace Express {
     interface Request {
-      user: IRequestUser;
+      user?: IAuthUser;
       file?: Express.Multer.File;
     }
   }

@@ -18,15 +18,15 @@ model User {
   createdAt       DateTime   @default(now())
   updatedAt       DateTime   @updatedAt
 
-  reviews      Review[]
-  couponUsages CouponUsage[]
-
+  reviews          Review[]
   managedHostels   Hostel[]   @relation("HostelManager")
   bookings         Booking[]  @relation("StudentBookings")
   approvedBookings Booking[]  @relation("BookingApprover")
+  invoices         Invoice[]
   auditLogs        AuditLog[]
 
   @@index([status])
+  @@index([role])
   @@index([isEmailVerified])
   @@index([isPhoneVerified])
   @@map("users")

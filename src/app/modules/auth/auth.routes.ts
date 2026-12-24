@@ -1,6 +1,5 @@
-// import { UserRole } from "@prisma/client";
 import express from "express";
-import { UserRole } from "../../../../generated/prisma/browser";
+import { UserRole } from "../../../../generated/prisma/enums";
 import auth from "../../middlewares/auth.middleware";
 import { validateRequest } from "../../middlewares/validateRequest";
 import { AuthController } from "./auth.controller";
@@ -8,11 +7,18 @@ import { AuthValidation } from "./auth.validation";
 
 const router = express.Router();
 
+// Existing endpoint kept + /register alias
 router.post(
   "/registration",
   validateRequest(AuthValidation.registration),
   AuthController.registration,
 );
+router.post(
+  "/register",
+  validateRequest(AuthValidation.registration),
+  AuthController.registration,
+);
+
 router.post(
   "/verify-email",
   validateRequest(AuthValidation.verifyEmail),
@@ -52,12 +58,12 @@ router.post(
   AuthController.resendOTP,
 );
 
-router.get("/me", AuthController.getMe);
-
-router.post(
-  "/logout",
-  auth(UserRole.ADMIN, UserRole.ADMIN, UserRole.MANAGER, UserRole.STUDENT),
-  AuthController.logout,
+router.get(
+  "/me",
+  auth(UserRole.ADMIN, UserRole.MANAGER, UserRole.STUDENT),
+  AuthController.getMe,
 );
+
+router.post("/logout", AuthController.logout);
 
 export const AuthRoutes = router;

@@ -1,69 +1,91 @@
 import { Request, Response } from "express";
 import httpStatus from "http-status";
-import { IAuthUser } from "../../interfaces/common";
+import ApiError from "../../errorHelpers/ApiError";
+import { AuthenticatedRequest } from "../../middlewares/auth.middleware";
 import { catchAsync } from "../../shared/catchAsync";
-import pick from "../../shared/pick";
 import { sendResponse } from "../../shared/sendResponse";
-import { paymentFilterableFields } from "./payment.constant";
 import { paymentService } from "./payment.service";
 
-const getAll = catchAsync(async (req: Request, res: Response) => {
-  const filters = pick(req.query, paymentFilterableFields);
-  const options = pick(req.query, ["limit", "page", "sortBy", "sortOrder"]);
-  const result = await paymentService.getAll(filters, options);
-  sendResponse(res, {
-    httpStatusCode: httpStatus.OK,
-    success: true,
-    message: "Payments retrieved successfully.",
-    meta: result.meta,
-    data: result.data,
-  });
-});
-
-const getById = catchAsync(async (req: Request, res: Response) => {
-  const result = await paymentService.getById(Number(req.params.id));
-  sendResponse(res, {
-    httpStatusCode: httpStatus.OK,
-    success: true,
-    message: "Payment retrieved successfully.",
-    data: result,
-  });
-});
-
-const getByOrderId = catchAsync(
-  async (req: Request & { user?: IAuthUser }, res: Response) => {
-    const isAdmin =
-      req.user?.role === "SUPER_ADMIN" || req.user?.role === "ADMIN";
-    const userId = isAdmin ? undefined : req.user?.id ? Number(req.user.id) : undefined;
-    const result = await paymentService.getByOrderId(
-      Number(req.params.orderId),
-      userId,
+const createCheckoutSession = catchAsync(
+  async (req: AuthenticatedRequest, res: Response) => {
+    const result = await paymentService.createCheckoutSession(
+      req.user!,
+      req.body.bookingId,
     );
+
     sendResponse(res, {
       httpStatusCode: httpStatus.OK,
       success: true,
-      message: "Payment retrieved successfully.",
+      message: result.reused
+        ? "Resuming existing checkout session."
+        : "Stripe checkout session created!",
       data: result,
     });
   },
 );
 
-const confirmCOD = catchAsync(async (req: Request, res: Response) => {
-  const result = await paymentService.confirmCOD(
-    Number(req.params.id),
-    req.body,
+const getSessionStatus = catchAsync(
+  async (req: AuthenticatedRequest, res: Response) => {
+    const result = await paymentService.getSessionStatus(
+      String(req.params.sessionId),
+      req.user!,
+    );
+
+    sendResponse(res, {
+      httpStatusCode: httpStatus.OK,
+      success: true,
+      message: "Payment session status fetched!",
+      data: result,
+    });
+  },
+);
+
+const getMyPayments = catchAsync(
+  async (req: AuthenticatedRequest, res: Response) => {
+    const result = await paymentService.getMyPayments(req.user!);
+
+    sendResponse(res, {
+      httpStatusCode: httpStatus.OK,
+      success: true,
+      message: "Payment history fetched!",
+      data: result,
+    });
+  },
+);
+
+const listManagerPayments = catchAsync(
+  async (req: AuthenticatedRequest, res: Response) => {
+    const result = await paymentService.listManagerPayments(req.user!, {
+      page: Number(req.query.page) || 1,
+      limit: Number(req.query.limit) || 20,
+    });
+
+    sendResponse(res, {
+      httpStatusCode: httpStatus.OK,
+      success: true,
+      message: "Hostel payments fetched!",
+      meta: result.meta,
+      data: result.data,
+    });
+  },
+);
+
+const stripeWebhook = catchAsync(async (req: Request, res: Response) => {
+  const sig = req.headers["stripe-signature"];
+  if (!sig || typeof sig !== "string") {
+    throw new ApiError(httpStatus.BAD_REQUEST, "Missing stripe-signature header.");
+  }
+  const result = await paymentService.handleStripeWebhook(
+    req.body as Buffer,
+    sig,
   );
-  sendResponse(res, {
-    httpStatusCode: httpStatus.OK,
-    success: true,
-    message: "COD Payment confirmed successfully.",
-    data: result,
-  });
+  res.status(httpStatus.OK).json(result);
 });
 
 export const paymentController = {
-  getAll,
-  getById,
-  getByOrderId,
-  confirmCOD,
+  createCheckoutSession,
+  getSessionStatus,
+  getMyPayments,
+  listManagerPayments,
+  stripeWebhook,
 };

@@ -1,8 +1,10 @@
-import type { UserRole } from "../../../generated/prisma/client";
+import type { UserRole, UserStatus } from "../../../generated/prisma/client";
 
 export type IAuthUser = {
-  id: number;
+  id: string;
   email: string;
-  phoneNumber?: string;
+  fullName?: string;
+  phoneNumber?: string | null;
   role: UserRole;
+  status?: UserStatus;
 };

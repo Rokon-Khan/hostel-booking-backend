@@ -1,6 +1,5 @@
 import z from "zod";
 
-// Coerces a multipart string value into a parsed JSON array, or passes through an existing array
 const jsonArray = (itemSchema: z.ZodTypeAny) =>
   z.preprocess((val) => {
     if (Array.isArray(val)) return val;
@@ -15,7 +14,6 @@ const jsonArray = (itemSchema: z.ZodTypeAny) =>
     return val;
   }, z.array(itemSchema).optional());
 
-// Coerces "true"/"false" strings from multipart into booleans
 const coercedBoolean = z.preprocess((val) => {
   if (typeof val === "string") {
     if (val === "true") return true;
@@ -45,31 +43,6 @@ export const settingsSchema = z.object({
   date_format: z.string().optional(),
   language: z.string().optional(),
   maintenance_mode: coercedBoolean,
-  delivery_charges: z.preprocess(
-    (value) => {
-      if (typeof value === "string") {
-        try {
-          value = JSON.parse(value);
-        } catch {
-          return value;
-        }
-      }
-      if (!Array.isArray(value) && value && typeof value === "object") {
-        value = [value];
-      }
-      return value;
-    },
-    z
-      .array(
-        z.object({
-          id: z.coerce.number().optional(),
-          zone: z.string().min(1, "Zone is required"),
-          amount: z.coerce.number(),
-          free_delivery_threshold: z.coerce.number().optional(),
-        }),
-      )
-      .optional(),
-  ),
 });
 
 export const updateSettingsSchema = settingsSchema.partial();

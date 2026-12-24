@@ -1,14 +1,31 @@
 import nodemailer from "nodemailer";
+import config from "./index";
 
-export function createTransport() {
-  const transporter = nodemailer.createTransport({
-    host: process.env.SMTP_HOST,
-    port: Number(process.env.SMTP_PORT ?? 587),
-    secure: process.env.SMTP_SECURE === "true",
-    auth: {
-      user: process.env.SMTP_USER,
-      pass: process.env.SMTP_PASS,
-    },
-  });
-  return transporter;
+let cachedTransporter: nodemailer.Transporter | null = null;
+
+export function createTransport(): nodemailer.Transporter {
+  if (!cachedTransporter) {
+    if (config.smtp.host) {
+      cachedTransporter = nodemailer.createTransport({
+        host: config.smtp.host,
+        port: config.smtp.port,
+        secure: config.smtp.secure,
+        auth: config.smtp.user
+          ? {
+              user: config.smtp.user,
+              pass: config.smtp.pass,
+            }
+          : undefined,
+      });
+    } else {
+      cachedTransporter = nodemailer.createTransport({
+        service: "gmail",
+        auth: {
+          user: config.emailSender.email,
+          pass: config.emailSender.app_pass,
+        },
+      });
+    }
+  }
+  return cachedTransporter;
 }

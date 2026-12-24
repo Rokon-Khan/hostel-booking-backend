@@ -1,7 +1,14 @@
 import { z } from "zod";
 
-const confirmCOD = z.object({
-  note: z.string().optional(),
+const createCheckoutSession = z.object({
+  bookingId: z.string().uuid("Invalid booking ID"),
 });
 
-export const paymentValidation = { confirmCOD };
+const refundPayment = z.object({
+  reason: z.string().trim().min(3, "Provide a brief refund reason").max(300).optional(),
+});
+
+export const paymentValidation = {
+  createCheckoutSession,
+  refundPayment,
+};

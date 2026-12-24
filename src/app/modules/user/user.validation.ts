@@ -1,13 +1,14 @@
 import { z } from "zod";
 
 const updateProfile = z.object({
-  fullName: z.string().min(1, "Full name is required").optional(),
-  phoneNumber: z.string().optional(),
-  address: z.string().optional(),
-  bio: z.string().optional(),
-  interests: z.array(z.string()).optional(),
-  gender: z.enum(["MALE", "FEMALE", "OTHER"]).optional(),
-  dateOfBirth: z.string().optional(),
+  fullName: z.string().trim().min(2, "Full name must be at least 2 characters").max(80).optional(),
+  phoneNumber: z.string().trim().max(25).optional().nullable(),
+  address: z.string().trim().max(240).optional().nullable(),
+  profession: z.string().trim().max(80).optional().nullable(),
+  bio: z.string().trim().max(500).optional().nullable(),
+  university: z.string().trim().max(150).optional().nullable(),
+  gender: z.enum(["MALE", "FEMALE", "OTHER"]).optional().nullable(),
+  dateOfBirth: z.string().optional().nullable(),
 });
 
 const updateStatus = z.object({

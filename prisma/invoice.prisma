@@ -1,0 +1,27 @@
+model Invoice {
+  id            String        @id @default(uuid())
+  invoiceNumber String        @unique
+  paymentId     String        @unique
+  bookingId     String
+  studentId     String
+  currency      String        @default("bdt")
+  subtotal      Int // smallest currency unit (poisha)
+  totalAmount   Int // smallest currency unit (poisha)
+  status        InvoiceStatus @default(ISSUED)
+  snapshot      Json // immutable snapshot of student, hostel, room, seat, manager
+  pdfUrl        String?
+  pdfPublicId   String?
+  emailedAt     DateTime?
+  issuedAt      DateTime      @default(now())
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  student User    @relation(fields: [studentId], references: [id], onDelete: Restrict)
+
+  @@index([studentId, issuedAt])
+  @@index([bookingId])
+  @@index([status])
+  @@map("invoices")
+}

@@ -1,10 +1,12 @@
 import cookieParser from "cookie-parser";
 import cors from "cors";
 import express, { Application, Request, Response } from "express";
+import helmet from "helmet";
 import pinoHttp from "pino-http";
 import swaggerUi from "swagger-ui-express";
 import { globalErrorHandler } from "./app/middlewares/globalErrorHandler";
 import notFound from "./app/middlewares/notFound";
+import { paymentController } from "./app/modules/payment/payment.controller";
 import router from "./app/routes";
 import logger from "./app/utils/logger";
 import config from "./config";
@@ -12,8 +14,9 @@ import { swaggerSpec } from "./config/swagger.config";
 
 const app: Application = express();
 
-const isDevelopment = process.env.NODE_ENV === "development";
-// Pino HTTP logger
+const isDevelopment = config.node_env === "development";
+
+app.use(helmet());
 app.use(pinoHttp({ logger }));
 
 app.use(
@@ -22,10 +25,10 @@ app.use(
       ? true
       : (origin, callback) => {
           const allowedOrigins = [
-            "http://localhost:5173",
+            config.frontend_url,
             "http://localhost:3000",
             "http://localhost:3001",
-          ];
+          ].filter(Boolean);
           if (!origin || allowedOrigins.includes(origin)) {
             callback(null, true);
           } else {
@@ -33,12 +36,19 @@ app.use(
           }
         },
     credentials: true,
-    methods: ["GET", "POST", "PUT", "DELETE", "PATCH"],
+    methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
   }),
 );
 
-//parser
-app.use(express.json());
+// IMPORTANT: Stripe webhook MUST receive raw body BEFORE express.json()!
+app.post(
+  "/api/v1/webhooks/stripe",
+  express.raw({ type: "application/json" }),
+  paymentController.stripeWebhook,
+);
+
+// Parsers
+app.use(express.json({ limit: "2mb" }));
 app.use(cookieParser());
 app.use(express.urlencoded({ extended: true }));
 
@@ -47,8 +57,8 @@ app.use(
   "/api/v1/docs",
   swaggerUi.serve,
   swaggerUi.setup(swaggerSpec, {
-    customSiteTitle: "RayVision E-Commerce API Docs",
-    customCss: ".swagger-ui .topbar { background-color: #1a1a2e; }",
+    customSiteTitle: "Thikana Hostel Booking API Docs",
+    customCss: ".swagger-ui .topbar { background-color: #1A6352; }",
     swaggerOptions: {
       persistAuthorization: true,
       displayRequestDuration: true,
@@ -58,28 +68,25 @@ app.use(
   }),
 );
 
-// Expose raw spec as JSON
 app.get("/api/v1/docs.json", (_req: Request, res: Response) => {
   res.setHeader("Content-Type", "application/json");
   res.send(swaggerSpec);
 });
 
-//routes
+// API Routes
 app.use("/api/v1", router);
 
-app.get("/", (req: Request, res: Response) => {
-  logger.info("Health check endpoint accessed");
+app.get("/", (_req: Request, res: Response) => {
   res.send({
     success: true,
-    message: "Ray Vision E-commerce Server is running...",
+    message: "Thikana Hostel Booking API is running...",
     environment: config.node_env,
-    uptime: process.uptime().toFixed(2) + " sec",
-    timeStamp: new Date().toISOString(),
+    uptime: `${process.uptime().toFixed(2)} sec`,
+    timestamp: new Date().toISOString(),
   });
 });
 
 app.use(globalErrorHandler);
-
 app.use(notFound);
 
 export default app;

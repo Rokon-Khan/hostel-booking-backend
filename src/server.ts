@@ -1,8 +1,11 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import { Server } from "http";
 import app from "./app";
+import { closeQueues } from "./app/queues/invoice.queue";
 import logger from "./app/utils/logger";
+import { startWorkers, stopWorkers } from "./app/workers/invoice.worker";
 import config from "./config";
+import { disconnectIORedis } from "./config/ioredis.config";
+import { prisma } from "./lib/prisma";
 
 async function bootstrap() {
   let server: Server;
@@ -10,40 +13,32 @@ async function bootstrap() {
   try {
     server = app.listen(config.port, () => {
       logger.info(
-        `🚀 Hostel Booking Backend  Server is running on http://localhost:${config.port}`,
+        `Thikana Hostel Booking Backend running on http://localhost:${config.port}`,
       );
+      startWorkers();
     });
 
-    // Function to gracefully shut down the server
-    const exitHandler = () => {
-      if (server) {
-        server.close(() => {
-          logger.info("Server closed gracefully.");
-          process.exit(1);
-        });
-      } else {
-        process.exit(1);
-      }
+    const shutdown = async (signal: string) => {
+      logger.info({ signal }, "Shutting down gracefully...");
+      server.close(async () => {
+        await stopWorkers();
+        await closeQueues();
+        await disconnectIORedis();
+        await prisma.$disconnect().catch(() => undefined);
+        logger.info("Server closed cleanly.");
+        process.exit(0);
+      });
+      setTimeout(() => process.exit(1), 10000).unref();
     };
 
+    process.on("SIGINT", () => void shutdown("SIGINT"));
+    process.on("SIGTERM", () => void shutdown("SIGTERM"));
+
     process.on("unhandledRejection", (error) => {
-      logger.error(
-        "Unhandled Rejection is detected, we are closing our server...",
-      );
-      logger.error(error);
-      if (server) {
-        server.close(async () => {
-          //   await disconnectRedis();
-          console.log(error);
-          exitHandler();
-          process.exit(1);
-        });
-      } else {
-        process.exit(1);
-      }
+      logger.error({ error }, "Unhandled Rejection detected");
     });
-  } catch (error: any) {
-    logger.error("Error during server startup:", error);
+  } catch (error) {
+    logger.error({ error }, "Error during server startup");
     process.exit(1);
   }
 }

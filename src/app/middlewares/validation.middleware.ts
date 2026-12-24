@@ -1,8 +1,8 @@
 import { NextFunction, Request, Response } from "express";
-import { ZodTypeAny } from "zod";
+import { ZodType } from "zod";
 
-export const validateParams = (schema: ZodTypeAny) => {
-  return (req: Request, res: Response, next: NextFunction) => {
+export const validateParams = (schema: ZodType) => {
+  return (req: Request, _res: Response, next: NextFunction) => {
     const parsedResult = schema.safeParse(req.params);
 
     if (!parsedResult.success) {

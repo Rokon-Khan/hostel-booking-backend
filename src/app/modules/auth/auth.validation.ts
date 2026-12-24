@@ -1,49 +1,56 @@
 import { z } from "zod";
 
 const registration = z.object({
-  email: z.email("Invalid email format"),
+  email: z.email("Invalid email format").transform((v) => v.trim().toLowerCase()),
   fullName: z
     .string()
-    .min(1, "Full name is required")
-    .max(32, "Full name is too long"),
+    .trim()
+    .min(2, "Full name must be at least 2 characters")
+    .max(80, "Full name is too long"),
   password: z
     .string()
     .min(8, "Password must be at least 8 characters")
-    .max(24, "Password is too long"),
-  role: z.enum(["SUPER_ADMIN", "ADMIN", "CUSTOMER", "STAFF"]).optional(),
+    .max(72, "Password is too long"),
+  // Ignored on server — every registration is forced to STUDENT role
+  phoneNumber: z.string().trim().min(6).max(20).optional(),
+  gender: z.enum(["MALE", "FEMALE", "OTHER"]).optional(),
+  university: z.string().trim().max(120).optional(),
 });
 
 const verifyEmail = z.object({
-  email: z.email("Invalid email format"),
-  otp: z.string().length(6, "OTP must be 6 digits"),
+  email: z.email("Invalid email format").transform((v) => v.trim().toLowerCase()),
+  otp: z.string().trim().regex(/^\d{6}$/, "OTP must be 6 digits"),
 });
 
 const loginUser = z.object({
-  email: z.email("Invalid email format"),
-  password: z.string().min(8, "Password must be at least 8 characters"),
+  email: z.email("Invalid email format").transform((v) => v.trim().toLowerCase()),
+  password: z.string().min(1, "Password is required"),
 });
 
 const changePassword = z.object({
-  oldPassword: z.string().min(1, "Old password is required"),
+  oldPassword: z.string().min(1, "Current password is required"),
   newPassword: z
     .string()
     .min(8, "New password must be at least 8 characters")
-    .max(24, "New password is too long"),
+    .max(72, "New password is too long"),
 });
 
 const forgotPassword = z.object({
-  email: z.string().email("Invalid email format"),
+  email: z.email("Invalid email format").transform((v) => v.trim().toLowerCase()),
 });
 
 const resetPassword = z.object({
-  email: z.email("Invalid email format"),
-  otp: z.string().length(6, "OTP must be 6 digits"),
-  newPassword: z.string().min(8, "New password must be at least 8 characters"),
+  email: z.email("Invalid email format").transform((v) => v.trim().toLowerCase()),
+  otp: z.string().trim().regex(/^\d{6}$/, "OTP must be 6 digits"),
+  newPassword: z
+    .string()
+    .min(8, "New password must be at least 8 characters")
+    .max(72, "New password is too long"),
 });
 
 const resendOTP = z.object({
-  email: z.email("Invalid email format"),
-  purpose: z.enum(["email_verification", "password_reset"]),
+  email: z.email("Invalid email format").transform((v) => v.trim().toLowerCase()),
+  purpose: z.enum(["email_verification", "password_reset"]).default("email_verification"),
 });
 
 export const AuthValidation = {

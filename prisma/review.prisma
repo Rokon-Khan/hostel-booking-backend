@@ -4,7 +4,7 @@ model Review {
   hostelId  String
   rating    Int
   comment   String
-  status    ReviewStatus @default(PENDING)
+  status    ReviewStatus @default(APPROVED)
   createdAt DateTime     @default(now())
   updatedAt DateTime     @updatedAt
 
@@ -12,5 +12,6 @@ model Review {
   hostel  Hostel @relation(fields: [hostelId], references: [id])
 
   @@unique([studentId, hostelId])
+  @@index([hostelId, status])
   @@index([status])
 }

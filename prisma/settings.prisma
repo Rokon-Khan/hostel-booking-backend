@@ -1,6 +1,6 @@
 model Settings {
   id               Int     @id @default(autoincrement())
-  site_name        String  @default("Rayvision")
+  site_name        String  @default("Thikana")
   site_logo_url    String?
   site_favicon_url String?
   contact_email    String?
@@ -8,10 +8,9 @@ model Settings {
   address          String?
   company_details  String?
 
-  // Company Legal Info
   vat_number         String?
-  tax_id             String? // TIN
-  company_reg_number String? // BIN / Incorporation Number
+  tax_id             String?
+  company_reg_number String?
   facebook_url       Json?   @default("[]")
   twitter_url        Json?   @default("[]")
   instagram_url      Json?   @default("[]")

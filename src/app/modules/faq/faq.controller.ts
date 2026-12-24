@@ -19,7 +19,11 @@ const create = catchAsync(async (req: Request, res: Response) => {
 const getAllPublic = catchAsync(async (req: Request, res: Response) => {
   const filters = pick(req.query, faqFilterableFields);
   const options = pick(req.query, ["limit", "page", "sortBy", "sortOrder"]);
-  const result = await faqService.getAll(filters, options, true);
+  const result = await faqService.getAll(
+    filters as Record<string, string | undefined>,
+    options,
+    true,
+  );
   sendResponse(res, {
     httpStatusCode: httpStatus.OK,
     success: true,
@@ -32,7 +36,11 @@ const getAllPublic = catchAsync(async (req: Request, res: Response) => {
 const getAllAdmin = catchAsync(async (req: Request, res: Response) => {
   const filters = pick(req.query, faqFilterableFields);
   const options = pick(req.query, ["limit", "page", "sortBy", "sortOrder"]);
-  const result = await faqService.getAll(filters, options, false);
+  const result = await faqService.getAll(
+    filters as Record<string, string | undefined>,
+    options,
+    false,
+  );
   sendResponse(res, {
     httpStatusCode: httpStatus.OK,
     success: true,
@@ -43,7 +51,7 @@ const getAllAdmin = catchAsync(async (req: Request, res: Response) => {
 });
 
 const getById = catchAsync(async (req: Request, res: Response) => {
-  const result = await faqService.getById(Number(req.params.id));
+  const result = await faqService.getById(String(req.params.id));
   sendResponse(res, {
     httpStatusCode: httpStatus.OK,
     success: true,
@@ -53,7 +61,7 @@ const getById = catchAsync(async (req: Request, res: Response) => {
 });
 
 const update = catchAsync(async (req: Request, res: Response) => {
-  const result = await faqService.update(Number(req.params.id), req.body);
+  const result = await faqService.update(String(req.params.id), req.body);
   sendResponse(res, {
     httpStatusCode: httpStatus.OK,
     success: true,
@@ -63,7 +71,7 @@ const update = catchAsync(async (req: Request, res: Response) => {
 });
 
 const remove = catchAsync(async (req: Request, res: Response) => {
-  await faqService.remove(Number(req.params.id));
+  await faqService.remove(String(req.params.id));
   sendResponse(res, {
     httpStatusCode: httpStatus.OK,
     success: true,

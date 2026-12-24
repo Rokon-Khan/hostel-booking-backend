@@ -1,38 +1,52 @@
-/* eslint-disable @typescript-eslint/no-unused-vars */
-import { getRedis } from "../../../config/redis.config";
+import config from "../../../config";
+import { getIORedis } from "../../../config/ioredis.config";
 
-function key(email: string, purpose: string): string {
-  return `otp:${purpose}:${email.toLowerCase()}`;
+export type OtpPurpose = "email_verification" | "password_reset";
+
+function otpKey(email: string, purpose: OtpPurpose): string {
+  return `${config.redis.prefix}:otp:${purpose}:${email.toLowerCase()}`;
+}
+
+function cooldownKey(email: string, purpose: OtpPurpose): string {
+  return `${config.redis.prefix}:otp_cd:${purpose}:${email.toLowerCase()}`;
 }
 
 export async function storeOTP(
   email: string,
-  purpose: "email_verification" | "password_reset",
+  purpose: OtpPurpose,
   otp: string,
-  ttlSec: number,
+  ttlSec = 300,
 ): Promise<void> {
-  const redis = getRedis();
-  // node-redis v4 automatically returns a promise
-  await redis.set(key(email, purpose), otp, { EX: ttlSec });
+  const redis = getIORedis();
+  await redis.set(otpKey(email, purpose), otp, "EX", ttlSec);
+  await redis.set(cooldownKey(email, purpose), "1", "EX", 60);
 }
 
 export async function verifyOTP(
   email: string,
-  purpose: "email_verification" | "password_reset",
+  purpose: OtpPurpose,
   otp: string,
 ): Promise<boolean> {
-  const redis = getRedis();
-  const stored = await redis.get(key(email, purpose));
+  const redis = getIORedis();
+  const key = otpKey(email, purpose);
+  const stored = await redis.get(key);
   if (!stored) return false;
-  const match = stored === otp;
-  if (match) await redis.del(key(email, purpose));
+  const match = stored === otp.trim();
+  if (match) {
+    await redis.del(key);
+    await redis.del(cooldownKey(email, purpose));
+  }
   return match;
 }
 
 export async function resendAllowed(
-  _email: string,
-  _purpose: string,
-): Promise<boolean> {
-  // Implement rate-limiting if needed using INCR + EX
-  return true;
+  email: string,
+  purpose: OtpPurpose,
+): Promise<{ allowed: boolean; retryAfterSec: number }> {
+  const redis = getIORedis();
+  const ttl = await redis.ttl(cooldownKey(email, purpose));
+  if (ttl > 0) {
+    return { allowed: false, retryAfterSec: ttl };
+  }
+  return { allowed: true, retryAfterSec: 0 };
 }

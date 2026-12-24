@@ -1,44 +1,35 @@
 import { Router } from "express";
-import { UserRole } from "../../../../generated/prisma/client";
+import { UserRole } from "../../../../generated/prisma/enums";
 import auth from "../../middlewares/auth.middleware";
 import { uploadAvatar, uploadSingle } from "../../middlewares/uploadMiddleware";
 import { validateParams } from "../../middlewares/validation.middleware";
-import { ImageController } from "./image.controller";
-import {
-  uploadProductImageSchema,
-  userIdParamSchema,
-} from "./image.validation";
+import { imageController } from "./image.controller";
+import { hostelIdParamSchema, userIdParamSchema } from "./image.validation";
 
 const router = Router();
-const imageController = new ImageController();
-const uploadProductImage = uploadSingle("image");
 
 router.post(
   "/:userId/avatar",
-   auth(UserRole.ADMIN, UserRole.ADMIN, UserRole.MANAGER, UserRole.STUDENT),
+  auth(UserRole.ADMIN, UserRole.MANAGER, UserRole.STUDENT),
   validateParams(userIdParamSchema),
   uploadAvatar,
   imageController.uploadUserAvatar,
 );
 
-router.post(
-  "/products/:productId/image",
-   auth(UserRole.ADMIN, UserRole.ADMIN, UserRole.MANAGER, UserRole.STUDENT),
-  validateParams(uploadProductImageSchema),
-  uploadProductImage,
-  imageController.uploadProductImage,
-);
-
 router.delete(
   "/:userId/avatar",
-  auth(UserRole.ADMIN, UserRole.ADMIN, UserRole.MANAGER, UserRole.STUDENT),
+  auth(UserRole.ADMIN, UserRole.MANAGER, UserRole.STUDENT),
   validateParams(userIdParamSchema),
   imageController.deleteUserAvatar,
 );
 
-
-router.get("/optimize", imageController.getOptimizedUrl);
-
+router.post(
+  "/hostels/:hostelId/image",
+  auth(UserRole.ADMIN, UserRole.MANAGER),
+  validateParams(hostelIdParamSchema),
+  uploadSingle("image"),
+  imageController.uploadHostelImage,
+);
 
 router.post(
   "/banners/image",
@@ -47,20 +38,11 @@ router.post(
   imageController.uploadBannerImage,
 );
 
-
 router.post(
   "/blogs/:blogId/image",
-   auth( UserRole.ADMIN, UserRole.MANAGER,),
+  auth(UserRole.ADMIN, UserRole.MANAGER),
   uploadSingle("image"),
   imageController.uploadBlogCoverImage,
-);
-
-
-router.post(
-  "/reviews/image",
-   auth(UserRole.ADMIN, UserRole.MANAGER),
-  uploadSingle("image"),
-  imageController.uploadReviewImage,
 );
 
 export default router;

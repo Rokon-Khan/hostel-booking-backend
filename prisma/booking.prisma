@@ -20,6 +20,7 @@ model Hostel {
 
   @@index([managerId])
   @@index([city, genderType, isPublished])
+  @@index([isPublished, deletedAt, createdAt])
 }
 
 model Room {
@@ -37,6 +38,7 @@ model Room {
   seats  Seat[]
 
   @@unique([hostelId, roomNumber])
+  @@index([hostelId, deletedAt])
   @@index([monthlyRent])
 }
 
@@ -78,6 +80,7 @@ model Booking {
   approvedBy User?     @relation("BookingApprover", fields: [approvedById], references: [id])
   seat       Seat      @relation(fields: [seatId], references: [id])
   payments   Payment[]
+  invoices   Invoice[]
 
   @@index([studentId, status])
   @@index([seatId, status])
@@ -97,4 +100,5 @@ model AuditLog {
   actor User @relation(fields: [actorId], references: [id])
 
   @@index([createdAt])
+  @@index([action])
 }

@@ -1,5 +1,5 @@
 import express from "express";
-import { UserRole } from "../../../../generated/prisma/client";
+import { UserRole } from "../../../../generated/prisma/enums";
 import auth from "../../middlewares/auth.middleware";
 import { validateRequest } from "../../middlewares/validateRequest";
 import { paymentController } from "./payment.controller";
@@ -7,29 +7,23 @@ import { paymentValidation } from "./payment.validation";
 
 const router = express.Router();
 
-router.get(
-  "/",
-  auth(UserRole.ADMIN),
-  paymentController.getAll,
-);
-router.get(
-  "/:id",
-  auth(UserRole.ADMIN),
-  paymentController.getById,
+router.post(
+  "/checkout-session",
+  auth(UserRole.STUDENT, UserRole.ADMIN),
+  validateRequest(paymentValidation.createCheckoutSession),
+  paymentController.createCheckoutSession,
 );
 
 router.get(
-  "/order/:orderId",
-   auth(UserRole.ADMIN, UserRole.ADMIN, UserRole.MANAGER, UserRole.STUDENT),
-  paymentController.getByOrderId,
+  "/session/:sessionId",
+  auth(UserRole.STUDENT, UserRole.MANAGER, UserRole.ADMIN),
+  paymentController.getSessionStatus,
 );
 
-
-router.patch(
-  "/:id/confirm-cod",
-  auth(UserRole.ADMIN),
-  validateRequest(paymentValidation.confirmCOD),
-  paymentController.confirmCOD,
+router.get(
+  "/me",
+  auth(UserRole.STUDENT, UserRole.ADMIN),
+  paymentController.getMyPayments,
 );
 
 export const paymentRoutes = router;

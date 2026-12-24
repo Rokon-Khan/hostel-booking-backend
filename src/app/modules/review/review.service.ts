@@ -1,318 +1,167 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import httpStatus from "http-status";
-import { Prisma } from "../../../../generated/prisma/client";
+import {
+  BookingStatus,
+  ReviewStatus,
+  UserRole,
+} from "../../../../generated/prisma/enums";
 import { prisma } from "../../../lib/prisma";
 import ApiError from "../../errorHelpers/ApiError";
-import { paginationHelper } from "../../helpers/paginationHelper";
+import {
+  buildPaginationMeta,
+  paginationHelper,
+} from "../../helpers/paginationHelper";
+import { IAuthUser } from "../../interfaces/common";
 import { IPaginationOptions } from "../../interfaces/pagination";
-import { reviewSearchableFields } from "./review.constant";
 
 const reviewInclude = {
-  user: {
+  student: {
     select: {
       id: true,
-      email: true,
       fullName: true,
+      university: true,
       profilePhoto: true,
     },
   },
-  replies: {
-    include: {
-      user: {
-        select: {
-          id: true,
-          fullName: true,
-          role: true,
-        },
-      },
-    },
-    orderBy: { createdAt: "asc" as const },
-  },
-};
+} as const;
 
-const updateProductRatingStats = async (productId: number) => {
-  const reviews = await prisma.review.findMany({
-    where: { productId, status: "APPROVED" },
-    select: { rating: true },
+const getByHostelId = async (hostelId: string, options: IPaginationOptions) => {
+  const { page, limit, skip } = paginationHelper.calculatePagination(options);
+
+  const hostel = await prisma.hostel.findFirst({
+    where: { id: hostelId, deletedAt: null },
+    select: { id: true },
   });
+  if (!hostel) throw new ApiError(httpStatus.NOT_FOUND, "Hostel not found.");
 
-  const reviewCount = reviews.length;
-  const avgRating =
-    reviewCount > 0
-      ? reviews.reduce((sum, r) => sum + r.rating, 0) / reviewCount
-      : 0;
+  const where = { hostelId, status: ReviewStatus.APPROVED };
 
-  await prisma.product.update({
-    where: { id: productId },
+  const [reviews, total, allRatings] = await Promise.all([
+    prisma.review.findMany({
+      where,
+      skip,
+      take: limit,
+      orderBy: { createdAt: "desc" },
+      include: reviewInclude,
+    }),
+    prisma.review.count({ where }),
+    prisma.review.findMany({
+      where,
+      select: { rating: true },
+    }),
+  ]);
+
+  const count = allRatings.length;
+  const average = count
+    ? Number(
+        (allRatings.reduce((s, r) => s + r.rating, 0) / count).toFixed(2),
+      )
+    : 0;
+  const distribution = [5, 4, 3, 2, 1].map((star) => ({
+    star,
+    count: allRatings.filter((r) => r.rating === star).length,
+  }));
+
+  return {
+    meta: buildPaginationMeta(page, limit, total),
     data: {
-      avgRating,
-      reviewCount,
+      reviews,
+      summary: { average, count, distribution },
     },
-  });
+  };
 };
 
-const create = async (userId: number, payload: any) => {
-  const { productId, orderItemId, rating, title, comment, images } = payload;
-
-  // Verify product exists
-  const product = await prisma.product.findFirst({
-    where: { id: productId, deletedAt: null },
+const createForHostel = async (
+  hostelId: string,
+  student: IAuthUser,
+  payload: { rating: number; comment: string },
+) => {
+  const hostel = await prisma.hostel.findFirst({
+    where: { id: hostelId, deletedAt: null },
+    select: { id: true },
   });
-  if (!product) throw new ApiError(httpStatus.NOT_FOUND, "Product not found.");
+  if (!hostel) throw new ApiError(httpStatus.NOT_FOUND, "Hostel not found.");
 
-  // Check unique constraint manually
-  const existingReview = await prisma.review.findFirst({
+  // Eligibility: student must have a PAID or COMPLETED booking at this hostel
+  const eligible = await prisma.booking.findFirst({
     where: {
-      productId,
-      userId,
-      orderItemId: orderItemId ?? null,
+      studentId: student.id,
+      status: { in: [BookingStatus.PAID, BookingStatus.COMPLETED] },
+      seat: { room: { hostelId } },
     },
+    select: { id: true },
   });
-  if (existingReview) {
+
+  if (!eligible) {
     throw new ApiError(
-      httpStatus.CONFLICT,
-      "You have already reviewed this product for this order item.",
+      httpStatus.FORBIDDEN,
+      "Only students with a paid or completed stay at this hostel can leave a review.",
     );
   }
 
-  let isVerifiedPurchase = false;
-  if (orderItemId) {
-    const orderItem = await prisma.orderItem.findFirst({
-      where: {
-        id: orderItemId,
-        productId,
-        order: {
-          userId,
-          status: "DELIVERED",
-        },
+  const existing = await prisma.review.findUnique({
+    where: {
+      studentId_hostelId: {
+        studentId: student.id,
+        hostelId,
       },
-    });
-    if (!orderItem) {
-      throw new ApiError(
-        httpStatus.BAD_REQUEST,
-        "Invalid order item or order is not delivered.",
-      );
-    }
-    isVerifiedPurchase = true;
-  } else {
-    // Check if the user has any delivered order with this product to mark it as verified
-    const purchasedItem = await prisma.orderItem.findFirst({
-      where: {
-        productId,
-        order: {
-          userId,
-          status: "DELIVERED",
-        },
-      },
-    });
-    if (purchasedItem) {
-      isVerifiedPurchase = true;
-    }
+    },
+  });
+  if (existing) {
+    throw new ApiError(
+      httpStatus.CONFLICT,
+      "You have already reviewed this hostel. You can edit your existing review.",
+    );
   }
 
-  // Reviews are PENDING by default
-  const review = await prisma.review.create({
+  return prisma.review.create({
     data: {
-      productId,
-      userId,
-      orderItemId: orderItemId ?? null,
-      rating,
-      title,
-      comment,
-      images,
-      status: "PENDING",
-      isVerifiedPurchase,
+      hostelId,
+      studentId: student.id,
+      rating: payload.rating,
+      comment: payload.comment.trim(),
+      status: ReviewStatus.APPROVED,
     },
     include: reviewInclude,
   });
-
-  return review;
 };
 
-const getAll = async (params: any, options: IPaginationOptions) => {
-  const { page, limit, skip, sortBy, sortOrder } =
-    paginationHelper.calculatePagination(options);
-  const { searchTerm, status, productId, userId, isVerifiedPurchase } = params;
-
-  const andConditions: Prisma.ReviewWhereInput[] = [];
-
-  if (searchTerm) {
-    andConditions.push({
-      OR: reviewSearchableFields.map((field) => ({
-        [field]: { contains: searchTerm, mode: "insensitive" },
-      })),
-    });
+const updateReview = async (
+  id: string,
+  actor: IAuthUser,
+  payload: { rating?: number; comment?: string },
+) => {
+  const review = await prisma.review.findUnique({ where: { id } });
+  if (!review) throw new ApiError(httpStatus.NOT_FOUND, "Review not found.");
+  if (review.studentId !== actor.id && actor.role !== UserRole.ADMIN) {
+    throw new ApiError(httpStatus.FORBIDDEN, "Access denied.");
   }
-  if (status) andConditions.push({ status: status as any });
-  if (productId) andConditions.push({ productId: Number(productId) });
-  if (userId) andConditions.push({ userId: Number(userId) });
-  if (isVerifiedPurchase !== undefined)
-    andConditions.push({
-      isVerifiedPurchase: isVerifiedPurchase === "true",
-    });
-
-  const where: Prisma.ReviewWhereInput =
-    andConditions.length ? { AND: andConditions } : {};
-
-  const [data, total] = await Promise.all([
-    prisma.review.findMany({
-      where,
-      skip,
-      take: limit,
-      orderBy: { [sortBy]: sortOrder },
-      include: reviewInclude,
-    }),
-    prisma.review.count({ where }),
-  ]);
-
-  return {
-    meta: {
-      page,
-      limit,
-      total,
-      totalPages: Math.ceil(total / limit),
-      hasPrevPage: page > 1,
-      hasNextPage: page * limit < total,
-    },
-    data,
-  };
-};
-
-const getByProductId = async (productId: number, options: IPaginationOptions) => {
-  const { page, limit, skip, sortBy, sortOrder } =
-    paginationHelper.calculatePagination(options);
-
-  const where: Prisma.ReviewWhereInput = {
-    productId,
-    status: "APPROVED",
-  };
-
-  const [data, total] = await Promise.all([
-    prisma.review.findMany({
-      where,
-      skip,
-      take: limit,
-      orderBy: { [sortBy]: sortOrder },
-      include: reviewInclude,
-    }),
-    prisma.review.count({ where }),
-  ]);
-
-  return {
-    meta: {
-      page,
-      limit,
-      total,
-      totalPages: Math.ceil(total / limit),
-      hasPrevPage: page > 1,
-      hasNextPage: page * limit < total,
-    },
-    data,
-  };
-};
-
-const getById = async (id: number) => {
-  const review = await prisma.review.findUnique({
-    where: { id },
-    include: reviewInclude,
-  });
-  if (!review) throw new ApiError(httpStatus.NOT_FOUND, "Review not found.");
-  return review;
-};
-
-const update = async (userId: number, id: number, payload: any) => {
-  const review = await prisma.review.findUnique({ where: { id } });
-  if (!review) throw new ApiError(httpStatus.NOT_FOUND, "Review not found.");
-  if (review.userId !== userId)
-    throw new ApiError(httpStatus.FORBIDDEN, "Forbidden.");
-
-  const updated = await prisma.review.update({
-    where: { id },
-    data: {
-      ...payload,
-      status: "PENDING", // Re-evaluation required on update
-    },
-    include: reviewInclude,
-  });
-
-  // Since it went back to PENDING, recalculate stats
-  await updateProductRatingStats(review.productId);
-
-  return updated;
-};
-
-const updateStatus = async (id: number, status: any) => {
-  const review = await prisma.review.findUnique({ where: { id } });
-  if (!review) throw new ApiError(httpStatus.NOT_FOUND, "Review not found.");
-
-  const updated = await prisma.review.update({
-    where: { id },
-    data: { status },
-    include: reviewInclude,
-  });
-
-  await updateProductRatingStats(review.productId);
-
-  return updated;
-};
-
-const incrementHelpful = async (id: number) => {
-  const review = await prisma.review.findUnique({ where: { id } });
-  if (!review) throw new ApiError(httpStatus.NOT_FOUND, "Review not found.");
 
   return prisma.review.update({
     where: { id },
-    data: { helpfulCount: { increment: 1 } },
+    data: {
+      ...(payload.rating !== undefined ? { rating: payload.rating } : {}),
+      ...(payload.comment !== undefined
+        ? { comment: payload.comment.trim() }
+        : {}),
+    },
     include: reviewInclude,
   });
 };
 
-const addReply = async (reviewId: number, adminUserId: number, replyContent: string) => {
-  const review = await prisma.review.findUnique({ where: { id: reviewId } });
-  if (!review) throw new ApiError(httpStatus.NOT_FOUND, "Review not found.");
-
-  const reply = await prisma.reviewReply.create({
-    data: {
-      reviewId,
-      userId: adminUserId,
-      reply: replyContent,
-    },
-    include: {
-      user: {
-        select: {
-          id: true,
-          fullName: true,
-          role: true,
-        },
-      },
-    },
-  });
-
-  return reply;
-};
-
-const remove = async (id: number, userId?: number) => {
+const deleteReview = async (id: string, actor: IAuthUser) => {
   const review = await prisma.review.findUnique({ where: { id } });
   if (!review) throw new ApiError(httpStatus.NOT_FOUND, "Review not found.");
-
-  if (userId && review.userId !== userId)
-    throw new ApiError(httpStatus.FORBIDDEN, "Forbidden.");
+  if (review.studentId !== actor.id && actor.role !== UserRole.ADMIN) {
+    throw new ApiError(httpStatus.FORBIDDEN, "Access denied.");
+  }
 
   await prisma.review.delete({ where: { id } });
-
-  await updateProductRatingStats(review.productId);
-
   return null;
 };
 
 export const reviewService = {
-  create,
-  getAll,
-  getByProductId,
-  getById,
-  update,
-  updateStatus,
-  incrementHelpful,
-  addReply,
-  remove,
+  getByHostelId,
+  createForHostel,
+  updateReview,
+  deleteReview,
 };
