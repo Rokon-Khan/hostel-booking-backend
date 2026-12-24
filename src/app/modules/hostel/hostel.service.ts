@@ -6,6 +6,7 @@ import {
   Gender,
   ReviewStatus,
   UserRole,
+  UserStatus,
 } from "../../../../generated/prisma/enums";
 import { prisma } from "../../../lib/prisma";
 import ApiError from "../../errorHelpers/ApiError";
@@ -47,6 +48,36 @@ function assertHostelOwnership(hostelManagerId: string, user: IAuthUser) {
       "You do not have permission to manage this hostel.",
     );
   }
+}
+
+async function resolveHostelManagerId(
+  requestedManagerId: string | undefined,
+  actor: IAuthUser,
+): Promise<{ managerId: string; managerName?: string }> {
+  if (actor.role !== UserRole.ADMIN || !requestedManagerId) {
+    return { managerId: actor.id };
+  }
+
+  const target = await prisma.user.findUnique({
+    where: { id: requestedManagerId },
+    select: { id: true, fullName: true, role: true, status: true },
+  });
+
+  if (!target || target.status !== UserStatus.ACTIVE) {
+    throw new ApiError(
+      httpStatus.BAD_REQUEST,
+      "Selected manager account was not found or is not active.",
+    );
+  }
+
+  if (target.role !== UserRole.MANAGER && target.role !== UserRole.ADMIN) {
+    throw new ApiError(
+      httpStatus.BAD_REQUEST,
+      "Hostels can only be assigned to an active Manager or Admin account.",
+    );
+  }
+
+  return { managerId: target.id, managerName: target.fullName };
 }
 
 async function computeHostelStats(hostelIds: string[]) {
@@ -493,6 +524,10 @@ const listManagerHostels = async (
 };
 
 const createHostel = async (user: IAuthUser, req: Request) => {
+  const { managerId, managerName } = await resolveHostelManagerId(
+    req.body.managerId,
+    user,
+  );
   let imageUrl: string | null = req.body.imageUrl ?? null;
 
   if (req.file) {
@@ -504,7 +539,7 @@ const createHostel = async (user: IAuthUser, req: Request) => {
 
   const hostel = await prisma.hostel.create({
     data: {
-      managerId: user.id,
+      managerId,
       name: req.body.name,
       description: req.body.description,
       address: req.body.address,
@@ -515,7 +550,27 @@ const createHostel = async (user: IAuthUser, req: Request) => {
       imageUrl,
       isPublished: Boolean(req.body.isPublished),
     },
+    include: {
+      manager: {
+        select: { id: true, fullName: true, email: true, phoneNumber: true },
+      },
+    },
   });
+
+  if (user.role === UserRole.ADMIN && managerId !== user.id) {
+    await writeAuditLog({
+      actorId: user.id,
+      action: "HOSTEL_MANAGER_ASSIGNED",
+      targetType: "Hostel",
+      targetId: hostel.id,
+      deviceIp: req.ip,
+      metadata: {
+        name: hostel.name,
+        toManagerId: managerId,
+        toManagerName: managerName ?? hostel.manager.fullName,
+      },
+    });
+  }
 
   return hostel;
 };
@@ -542,6 +597,17 @@ const updateHostel = async (id: string, user: IAuthUser, req: Request) => {
     updateData.isPublished = Boolean(req.body.isPublished);
   if (req.body.imageUrl !== undefined) updateData.imageUrl = req.body.imageUrl;
 
+  let assignedManagerName: string | undefined;
+  let managerChanged = false;
+  if (req.body.managerId !== undefined && user.role === UserRole.ADMIN) {
+    const resolved = await resolveHostelManagerId(req.body.managerId, user);
+    if (resolved.managerId !== existing.managerId) {
+      updateData.manager = { connect: { id: resolved.managerId } };
+      assignedManagerName = resolved.managerName;
+      managerChanged = true;
+    }
+  }
+
   if (req.file) {
     const uploaded = await fileUploader.uploadToCloudinary(req.file, {
       folder: "thikana/hostels",
@@ -554,6 +620,11 @@ const updateHostel = async (id: string, user: IAuthUser, req: Request) => {
   const updated = await prisma.hostel.update({
     where: { id },
     data: updateData,
+    include: {
+      manager: {
+        select: { id: true, fullName: true, email: true, phoneNumber: true },
+      },
+    },
   });
 
   if (
@@ -567,6 +638,22 @@ const updateHostel = async (id: string, user: IAuthUser, req: Request) => {
       targetId: updated.id,
       deviceIp: req.ip,
       metadata: { name: updated.name },
+    });
+  }
+
+  if (managerChanged) {
+    await writeAuditLog({
+      actorId: user.id,
+      action: "HOSTEL_MANAGER_ASSIGNED",
+      targetType: "Hostel",
+      targetId: updated.id,
+      deviceIp: req.ip,
+      metadata: {
+        name: updated.name,
+        fromManagerId: existing.managerId,
+        toManagerId: updated.managerId,
+        toManagerName: assignedManagerName ?? updated.manager.fullName,
+      },
     });
   }
 

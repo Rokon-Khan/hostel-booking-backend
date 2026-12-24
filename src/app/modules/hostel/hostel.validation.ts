@@ -46,6 +46,7 @@ const createHostel = z.object({
     ])
     .optional()
     .default(false),
+  managerId: z.string().uuid("Invalid manager ID").optional(),
 });
 
 const updateHostel = createHostel.partial();
