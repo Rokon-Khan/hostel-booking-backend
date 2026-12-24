@@ -6,6 +6,7 @@ import { getStripe, isStripeConfigured } from "../../config/stripe.config";
 import { prisma } from "../../lib/prisma";
 import { fileUploader } from "../helpers/fileUploader";
 import {
+  BULLMQ_PREFIX,
   EXPIRY_QUEUE_NAME,
   INVOICE_QUEUE_NAME,
   InvoiceJobData,
@@ -151,7 +152,7 @@ export function startWorkers(): void {
 
       logger.info({ invoiceId, invoiceNumber: invoice.invoiceNumber }, "Invoice PDF generated and emailed");
     },
-    { connection: createBullMQConnection(), concurrency: 3 },
+    { connection: createBullMQConnection(), prefix: BULLMQ_PREFIX, concurrency: 3 },
   );
 
   invoiceWorker.on("failed", (job, err) => {
@@ -163,7 +164,7 @@ export function startWorkers(): void {
     async () => {
       await expireOverdueBookings();
     },
-    { connection: createBullMQConnection(), concurrency: 1 },
+    { connection: createBullMQConnection(), prefix: BULLMQ_PREFIX, concurrency: 1 },
   );
 
   expiryWorker.on("failed", (job, err) => {

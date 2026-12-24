@@ -3,8 +3,9 @@ import config from "../../config";
 import { createBullMQConnection } from "../../config/ioredis.config";
 import logger from "../utils/logger";
 
-export const INVOICE_QUEUE_NAME = `${config.redis.prefix}-invoice-queue`;
-export const EXPIRY_QUEUE_NAME = `${config.redis.prefix}-booking-expiry-queue`;
+export const BULLMQ_PREFIX = config.redis.prefix;
+export const INVOICE_QUEUE_NAME = "invoice-queue";
+export const EXPIRY_QUEUE_NAME = "booking-expiry-queue";
 
 export interface InvoiceJobData {
   invoiceId: string;
@@ -17,6 +18,7 @@ export function getInvoiceQueue(): Queue<InvoiceJobData> {
   if (!invoiceQueue) {
     invoiceQueue = new Queue<InvoiceJobData>(INVOICE_QUEUE_NAME, {
       connection: createBullMQConnection(),
+      prefix: BULLMQ_PREFIX,
       defaultJobOptions: {
         attempts: 3,
         backoff: {
@@ -35,6 +37,7 @@ export function getExpiryQueue(): Queue {
   if (!expiryQueue) {
     expiryQueue = new Queue(EXPIRY_QUEUE_NAME, {
       connection: createBullMQConnection(),
+      prefix: BULLMQ_PREFIX,
       defaultJobOptions: {
         attempts: 2,
         removeOnComplete: { count: 50 },

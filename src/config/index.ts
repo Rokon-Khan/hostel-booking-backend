@@ -48,7 +48,9 @@ export default {
     username: process.env.REDIS_USERNAME || undefined,
     password: process.env.REDIS_PASSWORD || undefined,
     tls: process.env.REDIS_TLS === "true",
-    prefix: process.env.REDIS_KEY_PREFIX || "thikana",
+    prefix:
+      (process.env.REDIS_KEY_PREFIX || "thikana").replace(/^:+|:+$/g, "") ||
+      "thikana",
   },
   stripe: {
     secret_key: process.env.STRIPE_SECRET_KEY || "",
