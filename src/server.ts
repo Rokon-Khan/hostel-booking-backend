@@ -15,6 +15,11 @@ async function bootstrap() {
       logger.info(
         `Thikana Hostel Booking Backend running on http://localhost:${config.port}`,
       );
+      if (!config.stripe.webhook_secret) {
+        logger.warn(
+          "STRIPE_WEBHOOK_SECRET is not configured; Stripe webhook events will be rejected.",
+        );
+      }
       startWorkers();
     });
 

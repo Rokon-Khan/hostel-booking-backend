@@ -258,20 +258,8 @@ const createBooking = async (
       );
     }
 
-    // 2. Keep 1 active unexpired booking rule across all hostels
-    const otherActiveBookings = await tx.booking.findMany({
-      where: {
-        studentId: student.id,
-        status: { in: ACTIVE_BOOKING_STATUSES },
-      },
-      select: { id: true, status: true, startDate: true, months: true },
-    });
-    if (otherActiveBookings.some((b) => isBookingUnexpiredActive(b, now))) {
-      throw new ApiError(
-        httpStatus.CONFLICT,
-        "You already have an active booking or pending application.",
-      );
-    }
+    // Note: Students ARE allowed to book seats in other hostels;
+    // only duplicate active/unexpired bookings in the SAME hostel are blocked above.
 
     const seatTaken = await tx.booking.findFirst({
       where: {
