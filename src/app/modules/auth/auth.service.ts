@@ -39,7 +39,7 @@ const registration = async (payload: {
   fullName: string;
   password: string;
   phoneNumber?: string;
-  gender?: Gender;
+  gender: "MALE" | "FEMALE";
   university?: string;
 }) => {
   const email = payload.email.toLowerCase().trim();
@@ -58,6 +58,13 @@ const registration = async (payload: {
     }
   }
 
+  if (payload.gender !== Gender.MALE && payload.gender !== Gender.FEMALE) {
+    throw new ApiError(
+      httpStatus.BAD_REQUEST,
+      "Please select your gender (Male or Female).",
+    );
+  }
+
   const hashedPassword = await bcrypt.hash(payload.password, config.salt_round);
 
   // Security: every public registration ALWAYS gets STUDENT role.
@@ -67,7 +74,7 @@ const registration = async (payload: {
       fullName: payload.fullName.trim(),
       password: hashedPassword,
       phoneNumber: payload.phoneNumber ?? null,
-      gender: payload.gender ?? null,
+      gender: payload.gender,
       university: payload.university ?? null,
       role: UserRole.STUDENT,
       status: UserStatus.ACTIVE,

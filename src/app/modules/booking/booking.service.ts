@@ -88,6 +88,35 @@ function parseDateOnlyUtc(dateStr: string): Date {
   return new Date(Date.UTC(y, m - 1, d));
 }
 
+function computeStayEndDate(startDate: Date, months: number): Date {
+  const targetYear = startDate.getUTCFullYear();
+  const targetMonth = startDate.getUTCMonth() + months;
+  const day = startDate.getUTCDate();
+  const end = new Date(Date.UTC(targetYear, targetMonth, 1));
+  const lastDayOfTargetMonth = new Date(
+    Date.UTC(end.getUTCFullYear(), end.getUTCMonth() + 1, 0),
+  ).getUTCDate();
+  end.setUTCDate(Math.min(day, lastDayOfTargetMonth));
+  end.setUTCHours(23, 59, 59, 999);
+  return end;
+}
+
+function isBookingUnexpiredActive(
+  booking: { status: BookingStatus; startDate: Date; months: number },
+  now = new Date(),
+): boolean {
+  if (
+    booking.status === BookingStatus.PENDING ||
+    booking.status === BookingStatus.APPROVED
+  ) {
+    return true;
+  }
+  if (booking.status === BookingStatus.PAID) {
+    return computeStayEndDate(booking.startDate, booking.months).getTime() > now.getTime();
+  }
+  return false;
+}
+
 function assertNotPastDate(dateStr: string) {
   const target = parseDateOnlyUtc(dateStr);
   const now = new Date();
@@ -146,10 +175,13 @@ const createBooking = async (
   if (!studentRecord) {
     throw new ApiError(httpStatus.NOT_FOUND, "Student account not found.");
   }
-  if (!studentRecord.gender) {
+  if (
+    !studentRecord.gender ||
+    (studentRecord.gender !== "MALE" && studentRecord.gender !== "FEMALE")
+  ) {
     throw new ApiError(
       httpStatus.BAD_REQUEST,
-      "Please set your gender in your profile before applying for a seat.",
+      "Please set your gender to Male or Female in your profile before applying for a seat.",
     );
   }
 
@@ -175,20 +207,66 @@ const createBooking = async (
     }
 
     if (studentRecord.gender !== seat.room.hostel.genderType) {
+      const hostelKind =
+        seat.room.hostel.genderType === "FEMALE" ? "girls" : "boys";
+      const studentKind = studentRecord.gender === "FEMALE" ? "Female" : "Male";
       throw new ApiError(
         httpStatus.BAD_REQUEST,
-        `This hostel is only for ${seat.room.hostel.genderType.toLowerCase()} students.`,
+        `${studentKind} students cannot book a seat in a ${hostelKind} hostel.`,
       );
     }
 
-    const existingStudentActive = await tx.booking.findFirst({
+    const now = new Date();
+
+    // 1. Block duplicate booking in the same hostel until existing stay expires
+    const sameHostelBookings = await tx.booking.findMany({
+      where: {
+        studentId: student.id,
+        status: { in: ACTIVE_BOOKING_STATUSES },
+        seat: {
+          room: {
+            hostelId: seat.room.hostelId,
+          },
+        },
+      },
+      include: {
+        seat: {
+          include: { room: true },
+        },
+      },
+    });
+
+    const activeSameHostel = sameHostelBookings.find((b) =>
+      isBookingUnexpiredActive(b, now),
+    );
+    if (activeSameHostel) {
+      if (activeSameHostel.status === BookingStatus.PAID) {
+        const endDateStr = computeStayEndDate(
+          activeSameHostel.startDate,
+          activeSameHostel.months,
+        )
+          .toISOString()
+          .slice(0, 10);
+        throw new ApiError(
+          httpStatus.CONFLICT,
+          `You already have an active paid seat in ${seat.room.hostel.name} (Room ${activeSameHostel.seat.room.roomNumber}, Seat ${activeSameHostel.seat.label}) valid until ${endDateStr}. You cannot book another seat in the same hostel before it expires.`,
+        );
+      }
+      throw new ApiError(
+        httpStatus.CONFLICT,
+        `You already have an active ${activeSameHostel.status.toLowerCase()} booking in ${seat.room.hostel.name} (Room ${activeSameHostel.seat.room.roomNumber}, Seat ${activeSameHostel.seat.label}).`,
+      );
+    }
+
+    // 2. Keep 1 active unexpired booking rule across all hostels
+    const otherActiveBookings = await tx.booking.findMany({
       where: {
         studentId: student.id,
         status: { in: ACTIVE_BOOKING_STATUSES },
       },
-      select: { id: true, status: true },
+      select: { id: true, status: true, startDate: true, months: true },
     });
-    if (existingStudentActive) {
+    if (otherActiveBookings.some((b) => isBookingUnexpiredActive(b, now))) {
       throw new ApiError(
         httpStatus.CONFLICT,
         "You already have an active booking or pending application.",
@@ -516,6 +594,22 @@ const approveBooking = async (id: string, actor: IAuthUser) => {
       throw new ApiError(
         httpStatus.BAD_REQUEST,
         "Only pending applications can be approved.",
+      );
+    }
+
+    const studentOtherSameHostel = await tx.booking.findMany({
+      where: {
+        id: { not: id },
+        studentId: existing.studentId,
+        status: { in: SEAT_LOCK_STATUSES },
+        seat: { room: { hostelId: existing.seat.room.hostelId } },
+      },
+      select: { id: true, status: true, startDate: true, months: true },
+    });
+    if (studentOtherSameHostel.some((b) => isBookingUnexpiredActive(b))) {
+      throw new ApiError(
+        httpStatus.CONFLICT,
+        "This student already has an approved or active paid seat in this hostel.",
       );
     }
 

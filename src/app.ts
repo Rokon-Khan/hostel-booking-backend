@@ -6,6 +6,7 @@ import { httpLogger } from "./app/utils/logger";
 import swaggerUi from "swagger-ui-express";
 import { globalErrorHandler } from "./app/middlewares/globalErrorHandler";
 import notFound from "./app/middlewares/notFound";
+import { globalApiLimiter, mutationLimiter } from "./app/middlewares/rateLimiter";
 import { paymentController } from "./app/modules/payment/payment.controller";
 import router from "./app/routes";
 import config from "./config";
@@ -15,6 +16,7 @@ const app: Application = express();
 
 const isDevelopment = config.node_env === "development";
 
+app.set("trust proxy", 1);
 app.use(helmet());
 app.use(httpLogger);
 
@@ -72,8 +74,8 @@ app.get("/api/v1/docs.json", (_req: Request, res: Response) => {
   res.send(swaggerSpec);
 });
 
-// API Routes
-app.use("/api/v1", router);
+// API Routes (with global + mutation rate limiting; webhooks are mounted above)
+app.use("/api/v1", globalApiLimiter, mutationLimiter, router);
 
 app.get("/", (_req: Request, res: Response) => {
   res.send({

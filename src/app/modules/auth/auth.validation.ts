@@ -13,7 +13,9 @@ const registration = z.object({
     .max(72, "Password is too long"),
   // Ignored on server — every registration is forced to STUDENT role
   phoneNumber: z.string().trim().min(6).max(20).optional(),
-  gender: z.enum(["MALE", "FEMALE", "OTHER"]).optional(),
+  gender: z.enum(["MALE", "FEMALE"], {
+    message: "Please select your gender (Male or Female).",
+  }),
   university: z.string().trim().max(120).optional(),
 });
 
